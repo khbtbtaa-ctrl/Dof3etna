@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>دفعتنا | مساحة طلاب الذكاء الاصطناعي</title>
+<meta name="theme-color" content="#5b4cf0">
+<meta name="description" content="منصة طلاب كلية الذكاء الاصطناعي لمشاركة الملخصات والملفات والمشاريع.">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap');
 *{box-sizing:border-box}body{margin:0;background:#f5f6fb;color:#1b1d33;font:13px/1.7 Cairo,Tahoma,sans-serif;-webkit-tap-highlight-color:transparent}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid #5b4cf0;outline-offset:2px}
@@ -117,4 +122,5 @@ document.querySelectorAll('.nav button').forEach((b,i)=>b.insertAdjacentHTML('af
 function counts(){document.querySelectorAll('.subject').forEach((el,i)=>{const n=files.filter(f=>f.subject===subjects[i%subjects.length]).length;el.querySelector('.cnt').textContent=n?'ملخصات: '+n:'لسه مفيش ملخصات'});document.getElementById('nImp').textContent=document.querySelectorAll('#importantList .post').length;document.getElementById('nProj').textContent=document.querySelectorAll('#projectList .post').length}
 const goPage=go;go=id=>{counts();goPage(id)};counts();
 document.getElementById('q').oninput=e=>{const v=e.target.value.trim().toLowerCase();document.querySelectorAll('#homeGrid .subject').forEach(el=>el.style.display=el.querySelector('h3').textContent.toLowerCase().includes(v)?'':'none')};
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(err=>console.error('PWA service worker:',err)));}
 </script></body></html>
