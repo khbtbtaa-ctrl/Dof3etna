@@ -57,7 +57,36 @@ function showSubjectFiles(){renderSubjectFiles();go('subjectFiles');}
 function renderSubjectFiles(){const list=document.getElementById('subjectFileList');list.innerHTML='';const found=files.filter(f=>f.subject===currentSubject);if(!found.length){list.innerHTML='<div class="empty">مفيش ملخصات مضافة للمادة دي لحد دلوقتي.</div>';return;}found.forEach(f=>{const row=document.createElement('div');row.className='file-row';const badge=document.createElement('div');badge.className='file-badge';badge.textContent='FILE';const info=document.createElement('div');info.className='file-info';const h=document.createElement('h3');h.textContent=f.title;const meta=document.createElement('div');meta.className='meta';meta.textContent=f.description||f.file_name||'ملخص مضاف';info.append(h,meta);if(f.file_url){const a=document.createElement('a');a.href=f.file_url;a.target='_blank';a.rel='noopener';a.className='btn';a.textContent='فتح / تحميل الملف';a.style.display='inline-block';a.style.marginTop='8px';info.append(a);}row.append(badge,info);list.append(row);});}
 function openUploadForCurrent(){document.getElementById('uploadSubject').value=currentSubject;document.getElementById('fileLabel').textContent='اضغط لاختيار الملف';selectedFile=null;document.getElementById('fileInput').value='';go('upload');}
 document.getElementById('fileInput').addEventListener('change',e=>{selectedFile=e.target.files[0]||null;document.getElementById('fileLabel').textContent=selectedFile?selectedFile.name:'اضغط لاختيار الملف';});
-document.getElementById('uploadForm').addEventListener('submit',async e=>{e.preventDefault();if(!selectedFile){alert('اختار الملف الأول');return;}const submit=e.target.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent='جاري الرفع...';try{const safeName=selectedFile.name.replace(/[^\\w.\\-ء-ي]/g,'_');const path='summaries/'+Date.now()+'-'+crypto.randomUUID()+'-'+safeName;const up=await db.storage.from('dof3etna-files').upload(path,selectedFile,{upsert:false});if(up.error)throw up.error;const publicUrl=db.storage.from('dof3etna-files').getPublicUrl(path).data.publicUrl;const lecture=document.getElementById('fileLecture').value.trim();const author=document.getElementById('fileAuthor').value.trim();const description=[lecture,author?'بواسطة '+author:''].filter(Boolean).join(' · ');const result=await db.from('dof3etna_summaries').insert({title:document.getElementById('fileTitle').value.trim(),subject:currentSubject,description,file_url:publicUrl,file_name:selectedFile.name}).select().single();if(result.error)throw result.error;e.target.reset();selectedFile=null;document.getElementById('fileLabel').textContent='اضغط لاختيار الملف';await loadAll();toast('تم نشر الملخص لكل الطلاب');renderSubjectFiles();go('subjectFiles');}catch(err){console.error(err);alert('حصلت مشكلة أثناء رفع الملخص: '+(err.message||'حاول مرة تانية'));}finally{submit.disabled=false;submit.textContent='نشر الملخص';}});
+document.getElementById('uploadForm').addEventListener('submit',async e=>{
+e.preventDefault();
+if(!selectedFile){alert('اختار الملف الأول');return;}
+if(selectedFile.size===0){alert('الملف اللي اخترته فاضي أو الموبايل مش قادر يقرأه. اختار الملف من تطبيق الملفات وجرب تاني.');return;}
+if(selectedFile.size>20*1024*1024){alert('حجم الملف أكبر من 20 ميجابايت. قلل حجم الملف أو ارفع نسخة أصغر.');return;}
+const submit=e.target.querySelector('button[type="submit"]');
+const originalText=submit.textContent;
+submit.disabled=true;
+const setStatus=t=>{submit.textContent=t;};
+try{
+setStatus('جاري رفع الملف...');
+const safeName=(selectedFile.name||'summary').replace(/[^a-zA-Z0-9._-]/g,'_').slice(-90);
+const path='summaries/'+Date.now()+'-'+safeName;
+const uploadPromise=db.storage.from('dof3etna-files').upload(path,selectedFile,{upsert:false,contentType:selectedFile.type||'application/octet-stream'});
+let timeoutId;
+const up=await Promise.race([uploadPromise,new Promise((_,reject)=>{timeoutId=setTimeout(()=>reject(new Error('الرفع استغرق وقتًا طويلًا. اتأكد من اتصال الإنترنت وجرب ملفًا أصغر أو شبكة Wi-Fi.')),90000);})]).finally(()=>clearTimeout(timeoutId));
+if(up.error)throw up.error;
+setStatus('تم رفع الملف، جاري حفظ بياناته...');
+const publicUrl=db.storage.from('dof3etna-files').getPublicUrl(path).data.publicUrl;
+const lecture=document.getElementById('fileLecture').value.trim();
+const author=document.getElementById('fileAuthor').value.trim();
+const description=[lecture,author?'بواسطة '+author:''].filter(Boolean).join(' · ');
+const result=await db.from('dof3etna_summaries').insert({title:document.getElementById('fileTitle').value.trim(),subject:currentSubject,description,file_url:publicUrl,file_name:selectedFile.name}).select().single();
+if(result.error)throw result.error;
+e.target.reset();selectedFile=null;
+document.getElementById('fileLabel').textContent='اضغط لاختيار الملف';
+await loadAll();toast('تم نشر الملخص لكل الطلاب');renderSubjectFiles();go('subjectFiles');
+}catch(err){console.error('Summary upload failed:',err);alert('حصلت مشكلة أثناء رفع الملخص: '+(err.message||'راجع اتصال الإنترنت وحاول مرة تانية'));}
+finally{submit.disabled=false;submit.textContent=originalText;}
+});
 function toggleForm(id){const f=document.getElementById(id);f.style.display=f.style.display==='none'?'block':'none';}
 function addPost(listId,title,type,body,meta){const list=document.getElementById(listId);if(list.querySelector('.empty'))list.innerHTML='';const el=document.createElement('article');el.className='post';const top=document.createElement('div');top.className='post-top';const badge=document.createElement('span');badge.className='type';badge.textContent=type;const date=document.createElement('span');date.className='meta';date.textContent=meta;top.append(badge,date);const h=document.createElement('h3');h.textContent=title;const p=document.createElement('p');p.textContent=body;const m=document.createElement('div');m.className='meta';m.textContent='أضيف بواسطة طالب';el.append(top,h,p,m);list.prepend(el);}
 document.getElementById('importantPostForm').addEventListener('submit',async e=>{e.preventDefault();const btn=e.target.querySelector('button');btn.disabled=true;try{const r=await db.from('dof3etna_important').insert({title:document.getElementById('impTitle').value.trim(),subject:document.getElementById('impSubject').value||null,description:document.getElementById('impBody').value.trim()});if(r.error)throw r.error;e.target.reset();toggleForm('importantForm');await loadAll();toast('تم نشر الحاجة المهمة لكل الطلاب');}catch(err){console.error(err);alert('تعذر نشر المنشور: '+err.message);}finally{btn.disabled=false;}});
