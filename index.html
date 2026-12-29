@@ -57,6 +57,27 @@ function showSubjectFiles(){renderSubjectFiles();go('subjectFiles');}
 function renderSubjectFiles(){const list=document.getElementById('subjectFileList');list.innerHTML='';const found=files.filter(f=>f.subject===currentSubject);if(!found.length){list.innerHTML='<div class="empty">مفيش ملخصات مضافة للمادة دي لحد دلوقتي.</div>';return;}found.forEach(f=>{const row=document.createElement('div');row.className='file-row';const badge=document.createElement('div');badge.className='file-badge';badge.textContent='FILE';const info=document.createElement('div');info.className='file-info';const h=document.createElement('h3');h.textContent=f.title;const meta=document.createElement('div');meta.className='meta';meta.textContent=f.description||f.file_name||'ملخص مضاف';info.append(h,meta);if(f.file_url){const a=document.createElement('a');a.href=f.file_url;a.target='_blank';a.rel='noopener';a.className='btn';a.textContent='فتح / تحميل الملف';a.style.display='inline-block';a.style.marginTop='8px';info.append(a);}row.append(badge,info);list.append(row);});}
 function openUploadForCurrent(){document.getElementById('uploadSubject').value=currentSubject;document.getElementById('fileLabel').textContent='اضغط لاختيار الملف';selectedFile=null;document.getElementById('fileInput').value='';go('upload');}
 document.getElementById('fileInput').addEventListener('change',e=>{selectedFile=e.target.files[0]||null;document.getElementById('fileLabel').textContent=selectedFile?selectedFile.name:'اضغط لاختيار الملف';});
+function uploadSummaryFile(path,file,onProgress){
+return new Promise((resolve,reject)=>{
+const xhr=new XMLHttpRequest();
+const encodedPath=path.split('/').map(encodeURIComponent).join('/');
+xhr.open('POST',SUPABASE_URL+'/storage/v1/object/dof3etna-files/'+encodedPath);
+xhr.setRequestHeader('apikey',SUPABASE_KEY);
+xhr.setRequestHeader('Authorization','Bearer '+SUPABASE_KEY);
+xhr.setRequestHeader('Content-Type',file.type||'application/octet-stream');
+xhr.setRequestHeader('x-upsert','false');
+xhr.timeout=120000;
+xhr.upload.onprogress=e=>{if(e.lengthComputable)onProgress(Math.round(e.loaded/e.total*100));};
+xhr.onload=()=>{let body={};try{body=JSON.parse(xhr.responseText||'{}')}catch(_){}
+if(xhr.status>=200&&xhr.status<300)resolve(body);
+else reject(new Error(body.message||body.error||('خادم التخزين رجع كود '+xhr.status)));
+};
+xhr.onerror=()=>reject(new Error('فشل الاتصال بمخزن الملفات. جرّب شبكة Wi-Fi أو أوقف VPN إن كان شغالًا.'));
+xhr.ontimeout=()=>reject(new Error('انتهت مهلة الرفع بعد دقيقتين. جرّب ملفًا أصغر أو اتصال إنترنت أقوى.'));
+xhr.onabort=()=>reject(new Error('تم إيقاف رفع الملف.'));
+xhr.send(file);
+});
+}
 document.getElementById('uploadForm').addEventListener('submit',async e=>{
 e.preventDefault();
 if(!selectedFile){alert('اختار الملف الأول');return;}
@@ -65,16 +86,11 @@ if(selectedFile.size>20*1024*1024){alert('حجم الملف أكبر من 20 م�
 const submit=e.target.querySelector('button[type="submit"]');
 const originalText=submit.textContent;
 submit.disabled=true;
-const setStatus=t=>{submit.textContent=t;};
 try{
-setStatus('جاري رفع الملف...');
 const safeName=(selectedFile.name||'summary').replace(/[^a-zA-Z0-9._-]/g,'_').slice(-90);
 const path='summaries/'+Date.now()+'-'+safeName;
-const uploadPromise=db.storage.from('dof3etna-files').upload(path,selectedFile,{upsert:false,contentType:selectedFile.type||'application/octet-stream'});
-let timeoutId;
-const up=await Promise.race([uploadPromise,new Promise((_,reject)=>{timeoutId=setTimeout(()=>reject(new Error('الرفع استغرق وقتًا طويلًا. اتأكد من اتصال الإنترنت وجرب ملفًا أصغر أو شبكة Wi-Fi.')),90000);})]).finally(()=>clearTimeout(timeoutId));
-if(up.error)throw up.error;
-setStatus('تم رفع الملف، جاري حفظ بياناته...');
+const up=await uploadSummaryFile(path,selectedFile,p=>{submit.textContent='جاري الرفع '+p+'٪';});
+submit.textContent='تم رفع الملف، جاري حفظ البيانات...';
 const publicUrl=db.storage.from('dof3etna-files').getPublicUrl(path).data.publicUrl;
 const lecture=document.getElementById('fileLecture').value.trim();
 const author=document.getElementById('fileAuthor').value.trim();
