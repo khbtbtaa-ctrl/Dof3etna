@@ -31,7 +31,37 @@ const params=new URLSearchParams(location.search),url=params.get('file'),name=pa
 const status=document.getElementById('status'),canvas=document.getElementById('page'),ctx=canvas.getContext('2d');
 document.getElementById('filename').textContent=name;
 document.title=name+' | دفعتنا';
-document.getElementById('download').href=url||'#';
+const downloadBtn=document.getElementById('download');
+downloadBtn.removeAttribute('target');
+downloadBtn.href='#';
+downloadBtn.addEventListener('click',async e=>{
+e.preventDefault();
+if(!url)return;
+const oldText=downloadBtn.textContent;
+downloadBtn.textContent='جاري تجهيز التنزيل...';
+downloadBtn.style.pointerEvents='none';
+try{
+const response=await fetch(url,{cache:'no-store'});
+if(!response.ok)throw new Error('تعذر جلب الملف ('+response.status+')');
+const blob=await response.blob();
+if(!blob.size)throw new Error('الملف الذي تم استلامه فارغ');
+const objectUrl=URL.createObjectURL(blob);
+const link=document.createElement('a');
+link.href=objectUrl;
+link.download=name.toLowerCase().endsWith('.pdf')?name:name+'.pdf';
+document.body.appendChild(link);link.click();link.remove();
+setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+downloadBtn.textContent='تم بدء التنزيل';
+}catch(err){
+console.error('PDF download failed:',err);
+status.hidden=false;status.id='error';
+status.textContent='تعذر تنزيل الملف: '+(err.message||'تحقق من الاتصال وحاول مرة أخرى.');
+downloadBtn.textContent='حاول التنزيل مرة أخرى';
+}finally{
+downloadBtn.style.pointerEvents='';
+if(downloadBtn.textContent==='جاري تجهيز التنزيل...')downloadBtn.textContent=oldText;
+}
+});
 if(!url){status.id='error';status.textContent='رابط الملف غير موجود.';return;}
 if(!window.pdfjsLib){status.id='error';status.textContent='تعذر تحميل عارض PDF. حدّث الصفحة أو استخدم زر تحميل الملف.';return;}
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
