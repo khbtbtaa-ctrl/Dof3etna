@@ -51,7 +51,7 @@ h1{font-size:22px;margin:0;font-weight:800}h2{font-size:16px;margin:22px 0 10px}
 const SUPABASE_URL="https://svnsoryfjwyhimioionl.supabase.co";
 const SUPABASE_KEY="sb_publishable_VJ4JggwABDcY6h__fSEv2g_xgQ57mQr";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-const subjects=['math0','math1','English','Structural Programming','Linear Algebra','Statistics & Probability','Electrical Circuits','Computer Fundamentals'];
+const subjects=['Math 0','Math 1','English','Structural Programming','Linear Algebra','Statistics & Probability','Electrical Circuits','Computer Fundamentals'];
 let currentSubject='',selectedFile=null,previousPage='subjectDetail';let files=[],importantItems=[],projectItems=[];
 const labels={home:'الرئيسية',subjects:'الملخصات',subjectDetail:'المادة',subjectFiles:'ملخصات المادة',upload:'رفع ملخص',important:'مهم',projects:'المشاريع',about:'عن المنصة'};
 function go(id){if(id==='upload')previousPage='subjectDetail';document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id||(b.dataset.page==='subjects'&&['subjectDetail','subjectFiles','upload'].includes(id))));document.getElementById('crumb').textContent=labels[id]||'دفعتنا';window.scrollTo({top:0,behavior:'smooth'});}
