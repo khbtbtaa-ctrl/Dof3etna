@@ -139,7 +139,25 @@ loadAll();
 const paths=['M3 11l9-8 9 8M5 10v10h14V10','M4 4h11l5 5v11H4zM8 12h8M8 16h6','M12 4v10M12 19v.5','M3 7h6l2 2h10v10H3z','M12 11v6M12 7v.5M21 12a9 9 0 11-18 0 9 9 0 0118 0'];
 document.querySelectorAll('.nav button').forEach((b,i)=>b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'));
 function counts(){document.querySelectorAll('.subject').forEach((el,i)=>{const n=files.filter(f=>f.subject===subjects[i%subjects.length]&&!(f.title||'').startsWith('QUIZ::')).length;el.querySelector('.cnt').innerHTML='<strong>'+n+'</strong> '+(n===1?'ملخص':n===2?'ملخصان':'ملخصات')});document.getElementById('nImp').textContent=document.querySelectorAll('#importantList .post').length;document.getElementById('nProj').textContent=document.querySelectorAll('#projectList .post').length}
-const goPage=go;go=id=>{counts();goPage(id)};counts();
+const goPage=go;
+let handlingBrowserBack=false;
+history.replaceState({dof3etnaPage:'home'},'','#home');
+go=id=>{
+if(!handlingBrowserBack){
+const current=history.state&&history.state.dof3etnaPage;
+if(current!==id)history.pushState({dof3etnaPage:id},'','#'+id);
+}
+counts();
+goPage(id);
+};
+window.addEventListener('popstate',event=>{
+const target=event.state&&event.state.dof3etnaPage;
+handlingBrowserBack=true;
+counts();
+goPage(target||'home');
+handlingBrowserBack=false;
+});
+counts();
 document.getElementById('q').oninput=e=>{const v=e.target.value.trim().toLowerCase();document.querySelectorAll('#homeGrid .subject').forEach(el=>el.style.display=el.querySelector('h3').textContent.toLowerCase().includes(v)?'':'none')};
 
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(err=>console.error('PWA service worker:',err)));}
