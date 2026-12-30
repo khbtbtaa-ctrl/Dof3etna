@@ -73,9 +73,13 @@ try{
 const page=await pdf.getPage(n),base=page.getViewport({scale:1});
 const maxWidth=Math.min(window.innerWidth-16,900),scale=Math.min(maxWidth/base.width,2);
 const viewport=page.getViewport({scale});
-canvas.width=Math.floor(viewport.width*devicePixelRatio);canvas.height=Math.floor(viewport.height*devicePixelRatio);
-canvas.style.width=Math.floor(viewport.width)+'px';canvas.style.height=Math.floor(viewport.height)+'px';
-await page.render({canvasContext:ctx,viewport:page.getViewport({scale:scale*devicePixelRatio})}).promise;
+const outputScale=window.devicePixelRatio||1;
+canvas.width=Math.floor(viewport.width*outputScale);
+canvas.height=Math.floor(viewport.height*outputScale);
+canvas.style.width=Math.floor(viewport.width)+'px';
+canvas.style.height=Math.floor(viewport.height)+'px';
+const transform=outputScale!==1?[outputScale,0,0,outputScale,0,0]:null;
+await page.render({canvasContext:ctx,viewport,transform,intent:'display'}).promise;
 current=n;document.getElementById('count').textContent='صفحة '+n+' من '+pdf.numPages;
 document.getElementById('prev').disabled=n<=1;document.getElementById('next').disabled=n>=pdf.numPages;
 canvas.hidden=false;status.hidden=true;
@@ -85,7 +89,17 @@ finally{rendering=false;}
 document.getElementById('prev').onclick=()=>showPage(Math.max(1,current-1));
 document.getElementById('next').onclick=()=>showPage(Math.min(pdf.numPages,current+1));
 try{
-const task=pdfjsLib.getDocument({url,disableRange:true,disableStream:true,disableAutoFetch:true});
+const task=pdfjsLib.getDocument({
+url,
+disableRange:true,
+disableStream:true,
+disableAutoFetch:true,
+cMapUrl:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
+cMapPacked:true,
+standardFontDataUrl:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/',
+useSystemFonts:true,
+disableFontFace:false
+});
 pdf=await task.promise;
 await showPage(1);
 }catch(e){status.id='error';status.textContent='تعذر تحميل ملف PDF. استخدم زر تحميل الملف أو تأكد أن الملف سليم.';console.error(e);}
