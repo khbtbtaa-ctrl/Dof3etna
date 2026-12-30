@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=3">
+<meta name="theme-color" content="#5b4cf0">
+<title>عارض ملفات PDF | دفعتنا</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f2f8;color:#202238;font:15px/1.6 system-ui,Tahoma,Arial}
+header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #e4e5ee;padding:10px 12px;box-shadow:0 2px 8px #1111}
+.name{font-weight:700;font-size:14px;overflow-wrap:anywhere;margin-bottom:8px}
+.controls{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+button,.download{border:0;border-radius:10px;padding:8px 13px;background:#5b4cf0;color:white;font:inherit;text-decoration:none;cursor:pointer}
+button:disabled{opacity:.4}.count{font-size:13px;min-width:90px;text-align:center}
+main{padding:14px 8px 40px;display:flex;justify-content:center}
+canvas{display:block;max-width:100%;height:auto;background:#fff;box-shadow:0 2px 12px #0002}
+#status{padding:30px 16px;text-align:center;color:#555;max-width:600px;margin:auto}
+#error{color:#a32222}
+</style>
+</head>
+<body>
+<header><div class="name" id="filename">ملف PDF</div><div class="controls">
+<button id="prev" disabled>السابق</button><span class="count" id="count">تحميل الملف...</span><button id="next" disabled>التالي</button>
+<a class="download" id="download" href="#" target="_blank" rel="noopener">تحميل الملف</a>
+</div></header>
+<div id="status">جاري تحميل الملف بالكامل، انتظر لحظة...</div>
+<main><canvas id="page" hidden></canvas></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+(async()=>{
+const params=new URLSearchParams(location.search),url=params.get('file'),name=params.get('name')||'ملف PDF';
+const status=document.getElementById('status'),canvas=document.getElementById('page'),ctx=canvas.getContext('2d');
+document.getElementById('filename').textContent=name;
+document.title=name+' | دفعتنا';
+document.getElementById('download').href=url||'#';
+if(!url){status.id='error';status.textContent='رابط الملف غير موجود.';return;}
+if(!window.pdfjsLib){status.id='error';status.textContent='تعذر تحميل عارض PDF. حدّث الصفحة أو استخدم زر تحميل الملف.';return;}
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+let pdf,current=1,rendering=false;
+async function showPage(n){
+if(rendering)return;rendering=true;
+try{
+const page=await pdf.getPage(n),base=page.getViewport({scale:1});
+const maxWidth=Math.min(window.innerWidth-16,900),scale=Math.min(maxWidth/base.width,2);
+const viewport=page.getViewport({scale});
+canvas.width=Math.floor(viewport.width*devicePixelRatio);canvas.height=Math.floor(viewport.height*devicePixelRatio);
+canvas.style.width=Math.floor(viewport.width)+'px';canvas.style.height=Math.floor(viewport.height)+'px';
+await page.render({canvasContext:ctx,viewport:page.getViewport({scale:scale*devicePixelRatio})}).promise;
+current=n;document.getElementById('count').textContent='صفحة '+n+' من '+pdf.numPages;
+document.getElementById('prev').disabled=n<=1;document.getElementById('next').disabled=n>=pdf.numPages;
+canvas.hidden=false;status.hidden=true;
+}catch(e){status.hidden=false;status.id='error';status.textContent='تعذر عرض الصفحة. جرّب تحميل الملف الأصلي.';console.error(e);}
+finally{rendering=false;}
+}
+document.getElementById('prev').onclick=()=>showPage(Math.max(1,current-1));
+document.getElementById('next').onclick=()=>showPage(Math.min(pdf.numPages,current+1));
+try{
+const task=pdfjsLib.getDocument({url,disableRange:true,disableStream:true,disableAutoFetch:true});
+pdf=await task.promise;
+await showPage(1);
+}catch(e){status.id='error';status.textContent='تعذر تحميل ملف PDF. استخدم زر تحميل الملف أو تأكد أن الملف سليم.';console.error(e);}
+})();
+</script>
+</body></html>
