@@ -62,6 +62,7 @@ downloadBtn.style.pointerEvents='';
 if(downloadBtn.textContent==='جاري تجهيز التنزيل...')downloadBtn.textContent=oldText;
 }
 });
+if(params.get('download')==='1') downloadBtn.click();
 if(!url){status.id='error';status.textContent='رابط الملف غير موجود.';return;}
 if(!window.pdfjsLib){status.id='error';status.textContent='تعذر تحميل عارض PDF. حدّث الصفحة أو استخدم زر تحميل الملف.';return;}
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
